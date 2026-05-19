@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iniciar sesión — Wild Rydes</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <nav class="nav">
+        <a href="index.html" class="nav__brand">Wild Rydes</a>
+        <div class="nav__links">
+            <a href="register.html">Registrarse</a>
+        </div>
+    </nav>
+
+    <main class="auth-wrapper">
+        <div class="auth-card">
+            <h1 class="auth-card__title">Inicia sesión</h1>
+            <p class="auth-card__subtitle">Entra para pedir tu unicornio.</p>
+
+            <div id="alert" class="alert"></div>
+
+            <form id="signin-form">
+                <div class="form-group">
+                    <label for="email">Correo electrónico</label>
+                    <input type="email" id="email" name="email" placeholder="tu@correo.com" required autocomplete="email">
+                </div>
+                <div class="form-group">
+                    <label for="password">Contraseña</label>
+                    <input type="password" id="password" name="password" placeholder="••••••••" required autocomplete="current-password">
+                </div>
+                <button type="submit" id="submit-btn" class="btn btn--primary btn--full btn--lg">Entrar</button>
+            </form>
+
+            <p class="auth-footer">
+                ¿No tienes cuenta? <a href="register.html" class="text-link">Regístrate</a>
+                &nbsp;·&nbsp;
+                <a href="verify.html" class="text-link">Verificar código</a>
+            </p>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6/dist/amazon-cognito-identity.min.js"></script>
+    <script src="js/config.js"></script>
+    <script>
+        (function () {
+            const form = document.getElementById('signin-form');
+            const btn = document.getElementById('submit-btn');
+            const alertBox = document.getElementById('alert');
+
+            function showAlert(message, type) {
+                alertBox.textContent = message;
+                alertBox.className = 'alert is-visible alert--' + (type || 'error');
+            }
+
+            function setLoading(loading) {
+                btn.disabled = loading;
+                btn.innerHTML = loading
+                    ? '<span class="spinner"></span> Iniciando sesión...'
+                    : 'Entrar';
+            }
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                const email = document.getElementById('email').value.trim();
+                const password = document.getElementById('password').value;
+
+                const cfg = window._config.cognito;
+                if (!cfg.userPoolId || cfg.userPoolId.indexOf('PONER_') === 0) {
+                    showAlert('Falta configurar js/config.js con tu User Pool ID y Client ID.', 'error');
+                    return;
+                }
+
+                const userPool = new AmazonCognitoIdentity.CognitoUserPool({
+                    UserPoolId: cfg.userPoolId,
+                    ClientId: cfg.userPoolClientId
+                });
+                const user = new AmazonCognitoIdentity.CognitoUser({ Username: email, Pool: userPool });
+                const authDetails = new AmazonCognitoIdentity.AuthenticationDetails({
+                    Username: email,
+                    Password: password
+                });
+
+                setLoading(true);
+                user.authenticateUser(authDetails, {
+                    onSuccess: function (session) {
+                        const idToken = session.getIdToken().getJwtToken();
+                        const accessToken = session.getAccessToken().getJwtToken();
+                        localStorage.setItem('idToken', idToken);
+                        localStorage.setItem('accessToken', accessToken);
+                        localStorage.setItem('userEmail', email);
+                        setLoading(false);
+                        showAlert('¡Bienvenido! Redirigiendo al mapa...', 'success');
+                        setTimeout(function () { window.location.href = 'ride.html'; }, 800);
+                    },
+                    onFailure: function (err) {
+                        setLoading(false);
+                        showAlert(err.message || JSON.stringify(err), 'error');
+                    }
+                });
+            });
+        })();
+    </script>
+</body>
+</html>

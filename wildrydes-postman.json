@@ -1,0 +1,71 @@
+{
+    "info": {
+        "name": "Wild Rydes API",
+        "description": "Colección para probar el endpoint /ride de Wild Rydes. Antes de usar, edita la variable `idToken` con un token válido obtenido del localStorage tras iniciar sesión en el frontend.",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "Request Unicorn (POST /ride)",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "{{idToken}}",
+                        "description": "idToken JWT de Cognito (sin 'Bearer ')"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"PickupLocation\": {\n        \"Latitude\": 47.6174755835663,\n        \"Longitude\": -122.28837066650185\n    }\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": {
+                    "raw": "{{invokeUrl}}/ride",
+                    "host": ["{{invokeUrl}}"],
+                    "path": ["ride"]
+                },
+                "description": "Pide un unicornio. Espera 201 Created con RideId, Unicorn, Eta y Rider."
+            },
+            "response": [
+                {
+                    "name": "201 Created (ejemplo)",
+                    "originalRequest": {
+                        "method": "POST",
+                        "header": [],
+                        "url": "{{invokeUrl}}/ride"
+                    },
+                    "status": "Created",
+                    "code": 201,
+                    "_postman_previewlanguage": "json",
+                    "header": [
+                        { "key": "Content-Type", "value": "application/json" },
+                        { "key": "Access-Control-Allow-Origin", "value": "*" }
+                    ],
+                    "body": "{\n    \"RideId\": \"550e8400-e29b-41d4-a716-446655440000\",\n    \"Unicorn\": {\n        \"Name\": \"Shadowfax\",\n        \"Color\": \"White\",\n        \"Gender\": \"Male\"\n    },\n    \"Eta\": \"30 seconds\",\n    \"Rider\": \"tu@correo.com\"\n}"
+                }
+            ]
+        }
+    ],
+    "variable": [
+        {
+            "key": "invokeUrl",
+            "value": "https://ushezf9a4k.execute-api.us-east-1.amazonaws.com/prod",
+            "description": "Invoke URL del stage 'prod' de API Gateway."
+        },
+        {
+            "key": "idToken",
+            "value": "eyJraWQiOiJrQk9IOWdXOGorM0JCRkdKTERxQ2NDXC82SklMaFBcL2hKUU1cL2FaYjl0dHVFPSIsImFsZyI6IlJTMjU2In0.eyJzdWIiOiI3NGQ4YTQ4OC00MGYxLTcwY2QtYzU2Yi00MWEyNDE5YzczOGEiLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwiaXNzIjoiaHR0cHM6XC9cL2NvZ25pdG8taWRwLnVzLWVhc3QtMS5hbWF6b25hd3MuY29tXC91cy1lYXN0LTFfaXdIaHFqS2R5IiwiY29nbml0bzp1c2VybmFtZSI6Ijc0ZDhhNDg4LTQwZjEtNzBjZC1jNTZiLTQxYTI0MTljNzM4YSIsIm9yaWdpbl9qdGkiOiJjYzE3MjhmYS0xMDlkLTQxZjItYWY1Mi1lZTgwNDlmNWQ0MGEiLCJhdWQiOiIxOWtnamF2ZnJxODJhbXRxbWI5YXI5MzdmcSIsImV2ZW50X2lkIjoiMDc0NjQ5NjEtYmE2Zi00ZGI0LTllODMtNDM4M2FmZmY1YThkIiwidG9rZW5fdXNlIjoiaWQiLCJhdXRoX3RpbWUiOjE3NzkyMjczMTAsImV4cCI6MTc3OTIzMDkxMCwiaWF0IjoxNzc5MjI3MzEwLCJqdGkiOiI1ZGQwYjA1MC02ZGYyLTQ1MzAtOWFkMy02Y2FjZGU3NjExMjQiLCJlbWFpbCI6InRhZGVtYW51ZWxjb2RlQG91dGxvb2suY29tIn0.XzBydVQIkd0VDUn5TBcmBx9nRTR9dWmQK8NXK7hPKTD9VLOrN9kXdRymblVO7Ng3JtiTNKC3RJKgER6JtmRf8ESAWXgfNauUiRFbQrT6NB1bZ_lq6PQynKk6a6rV1ZUFHAsM2A4XZPgkfGnNNtIVba9nyh8LcVqP2IvfGHl4i8NNjh9Ik2HoPq9QhQoD2JrJz_JbxTqQO2Il1e3-HQqZRVjRYFkEmD-2hI6DohjelvAiGeXXxWviNF1WQ26qUIAvgdWZdsposGZe7IYeK-GKUo6i2-nM3akE9wBUxKxGL008sKANxXkElZwP3oX8mY4LLfjce-6yobo9M-vDW0kLMw",
+            "description": "idToken JWT. Expira ~1h despues del signin. Si da 401, re-loguea en signin.html, copia el nuevo de localStorage y reemplaza este valor."
+        }
+    ]
+}

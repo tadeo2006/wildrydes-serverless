@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verificar correo — Wild Rydes</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <nav class="nav">
+        <a href="index.html" class="nav__brand">Wild Rydes</a>
+        <div class="nav__links">
+            <a href="signin.html">Iniciar sesión</a>
+        </div>
+    </nav>
+
+    <main class="auth-wrapper">
+        <div class="auth-card">
+            <h1 class="auth-card__title">Verifica tu correo</h1>
+            <p class="auth-card__subtitle">Te enviamos un código de 6 dígitos. Escríbelo abajo para activar tu cuenta.</p>
+
+            <div id="alert" class="alert"></div>
+
+            <form id="verify-form">
+                <div class="form-group">
+                    <label for="email">Correo electrónico</label>
+                    <input type="email" id="email" name="email" placeholder="tu@correo.com" required autocomplete="email">
+                </div>
+                <div class="form-group">
+                    <label for="code">Código de verificación</label>
+                    <input type="text" id="code" name="code" placeholder="123456" required inputmode="numeric" pattern="[0-9]*" maxlength="6">
+                </div>
+                <button type="submit" id="submit-btn" class="btn btn--primary btn--full btn--lg">Confirmar cuenta</button>
+            </form>
+
+            <p class="auth-footer">
+                ¿No te llegó? <a href="#" id="resend-link" class="text-link">Reenviar código</a>
+            </p>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6/dist/amazon-cognito-identity.min.js"></script>
+    <script src="js/config.js"></script>
+    <script>
+        (function () {
+            const form = document.getElementById('verify-form');
+            const btn = document.getElementById('submit-btn');
+            const alertBox = document.getElementById('alert');
+            const emailInput = document.getElementById('email');
+            const resendLink = document.getElementById('resend-link');
+
+            const prefill = sessionStorage.getItem('pendingVerifyEmail');
+            if (prefill) emailInput.value = prefill;
+
+            function showAlert(message, type) {
+                alertBox.textContent = message;
+                alertBox.className = 'alert is-visible alert--' + (type || 'error');
+            }
+
+            function setLoading(loading) {
+                btn.disabled = loading;
+                btn.innerHTML = loading
+                    ? '<span class="spinner"></span> Verificando...'
+                    : 'Confirmar cuenta';
+            }
+
+            function getCognitoUser(email) {
+                const cfg = window._config.cognito;
+                if (!cfg.userPoolId || cfg.userPoolId.indexOf('PONER_') === 0) {
+                    showAlert('Falta configurar js/config.js con tu User Pool ID y Client ID.', 'error');
+                    return null;
+                }
+                const userPool = new AmazonCognitoIdentity.CognitoUserPool({
+                    UserPoolId: cfg.userPoolId,
+                    ClientId: cfg.userPoolClientId
+                });
+                return new AmazonCognitoIdentity.CognitoUser({ Username: email, Pool: userPool });
+            }
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                const email = emailInput.value.trim();
+                const code = document.getElementById('code').value.trim();
+                const user = getCognitoUser(email);
+                if (!user) return;
+
+                setLoading(true);
+                user.confirmRegistration(code, true, function (err, result) {
+                    setLoading(false);
+                    if (err) {
+                        showAlert(err.message || JSON.stringify(err), 'error');
+                        return;
+                    }
+                    sessionStorage.removeItem('pendingVerifyEmail');
+                    showAlert('Cuenta confirmada. Redirigiendo...', 'success');
+                    setTimeout(function () { window.location.href = 'signin.html'; }, 1000);
+                });
+            });
+
+            resendLink.addEventListener('click', function (e) {
+                e.preventDefault();
+                const email = emailInput.value.trim();
+                if (!email) {
+                    showAlert('Escribe tu correo antes de reenviar.', 'error');
+                    return;
+                }
+                const user = getCognitoUser(email);
+                if (!user) return;
+                user.resendConfirmationCode(function (err) {
+                    if (err) {
+                        showAlert(err.message || JSON.stringify(err), 'error');
+                        return;
+                    }
+                    showAlert('Código reenviado. Revisa tu correo.', 'success');
+                });
+            });
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pedir unicornio — Wild Rydes</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <style>
+        .ride-actions { display: flex; gap: 0.5rem; margin-top: 1rem; }
+        .user-chip {
+            display: inline-block;
+            padding: 0.3rem 0.7rem;
+            border-radius: 999px;
+            background: rgba(124, 58, 237, 0.15);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            font-size: 0.8rem;
+            margin-bottom: 1rem;
+        }
+        .signout-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.9rem;
+            text-decoration: underline;
+        }
+        .signout-btn:hover { color: var(--text); }
+    </style>
+</head>
+<body>
+    <nav class="nav">
+        <a href="index.html" class="nav__brand">Wild Rydes</a>
+        <div class="nav__links">
+            <span id="user-email" class="nav__links" style="font-size: 0.9rem; color: var(--text-muted);"></span>
+            <button id="signout-btn" class="signout-btn">Cerrar sesión</button>
+        </div>
+    </nav>
+
+    <div class="ride-layout">
+        <aside class="ride-sidebar">
+            <span class="user-chip">🦄 Sesión iniciada</span>
+            <h1>Pide tu unicornio</h1>
+            <p>Haz clic en el mapa para elegir tu punto de recogida y luego pulsa el botón.</p>
+
+            <div id="pickup-box" class="pickup-box">
+                <strong>Punto de recogida:</strong><br>
+                Haz clic en el mapa…
+            </div>
+
+            <div id="alert" class="alert"></div>
+
+            <div class="ride-actions">
+                <button id="request-btn" class="btn btn--primary btn--full" disabled>Pedir unicornio</button>
+            </div>
+
+            <div id="result" class="ride-result">
+                <h3>🦄 ¡Unicornio asignado!</h3>
+                <p id="result-name"></p>
+                <p id="result-eta"></p>
+                <p id="result-id"></p>
+            </div>
+        </aside>
+
+        <div id="map"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="js/config.js"></script>
+    <script>
+        (function () {
+            // === Guard: must be signed in ===
+            const idToken = localStorage.getItem('idToken');
+            const userEmail = localStorage.getItem('userEmail');
+            if (!idToken) {
+                window.location.href = 'signin.html';
+                return;
+            }
+
+            // === Show user + signout ===
+            document.getElementById('user-email').textContent = userEmail || '';
+            document.getElementById('signout-btn').addEventListener('click', function () {
+                localStorage.clear();
+                window.location.href = 'index.html';
+            });
+
+            // === Map setup (Leaflet + OpenStreetMap, no API key needed) ===
+            const seattle = [47.6062, -122.3321];
+            const map = L.map('map', { zoomControl: true }).setView(seattle, 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap'
+            }).addTo(map);
+
+            const unicornIcon = L.divIcon({
+                className: 'unicorn-marker',
+                html: '<div style="font-size: 28px; line-height: 1;">📍</div>',
+                iconSize: [28, 28],
+                iconAnchor: [14, 24]
+            });
+
+            let pickupMarker = null;
+            let pickup = null;
+
+            const pickupBox = document.getElementById('pickup-box');
+            const requestBtn = document.getElementById('request-btn');
+            const alertBox = document.getElementById('alert');
+            const resultBox = document.getElementById('result');
+
+            function showAlert(message, type) {
+                alertBox.textContent = message;
+                alertBox.className = 'alert is-visible alert--' + (type || 'error');
+            }
+
+            map.on('click', function (e) {
+                pickup = { Latitude: e.latlng.lat, Longitude: e.latlng.lng };
+                if (pickupMarker) pickupMarker.setLatLng(e.latlng);
+                else pickupMarker = L.marker(e.latlng, { icon: unicornIcon }).addTo(map);
+
+                pickupBox.innerHTML =
+                    '<strong>Punto de recogida:</strong><br>' +
+                    'Latitud: ' + pickup.Latitude.toFixed(6) + '<br>' +
+                    'Longitud: ' + pickup.Longitude.toFixed(6);
+                requestBtn.disabled = false;
+                resultBox.classList.remove('is-visible');
+                alertBox.classList.remove('is-visible');
+            });
+
+            // === Ride request ===
+            function setLoading(loading) {
+                requestBtn.disabled = loading;
+                requestBtn.innerHTML = loading
+                    ? '<span class="spinner"></span> Buscando unicornio...'
+                    : 'Pedir unicornio';
+            }
+
+            requestBtn.addEventListener('click', async function () {
+                if (!pickup) return;
+                const cfg = window._config.api;
+                if (!cfg.invokeUrl || cfg.invokeUrl.indexOf('PONER_') === 0) {
+                    showAlert('Falta configurar js/config.js con el Invoke URL de API Gateway.', 'error');
+                    return;
+                }
+
+                setLoading(true);
+                try {
+                    const res = await fetch(cfg.invokeUrl.replace(/\/$/, '') + '/ride', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': idToken,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ PickupLocation: pickup })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        throw new Error(data.Error || ('HTTP ' + res.status));
+                    }
+
+                    document.getElementById('result-name').textContent =
+                        'Unicornio: ' + data.Unicorn.Name + ' (' + data.Unicorn.Color + ', ' + data.Unicorn.Gender + ')';
+                    document.getElementById('result-eta').textContent = 'ETA: ' + data.Eta;
+                    document.getElementById('result-id').textContent = 'Ride ID: ' + data.RideId;
+                    resultBox.classList.add('is-visible');
+                } catch (err) {
+                    showAlert(err.message || 'Error inesperado pidiendo el unicornio.', 'error');
+                } finally {
+                    setLoading(false);
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

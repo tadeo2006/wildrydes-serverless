@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crear cuenta — Wild Rydes</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <nav class="nav">
+        <a href="index.html" class="nav__brand">Wild Rydes</a>
+        <div class="nav__links">
+            <a href="signin.html">Iniciar sesión</a>
+        </div>
+    </nav>
+
+    <main class="auth-wrapper">
+        <div class="auth-card">
+            <h1 class="auth-card__title">Crea tu cuenta</h1>
+            <p class="auth-card__subtitle">Registra tu correo y empieza a pedir unicornios.</p>
+
+            <div id="alert" class="alert"></div>
+
+            <form id="register-form">
+                <div class="form-group">
+                    <label for="email">Correo electrónico</label>
+                    <input type="email" id="email" name="email" placeholder="tu@correo.com" required autocomplete="email">
+                </div>
+                <div class="form-group">
+                    <label for="password">Contraseña</label>
+                    <input type="password" id="password" name="password" placeholder="Mínimo 8 caracteres" required autocomplete="new-password" minlength="8">
+                </div>
+                <div class="form-group">
+                    <label for="password2">Repetir contraseña</label>
+                    <input type="password" id="password2" name="password2" placeholder="Repite la contraseña" required autocomplete="new-password" minlength="8">
+                </div>
+                <button type="submit" id="submit-btn" class="btn btn--primary btn--full btn--lg">Crear cuenta</button>
+            </form>
+
+            <p class="auth-footer">
+                ¿Ya tienes cuenta? <a href="signin.html" class="text-link">Inicia sesión</a>
+            </p>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6/dist/amazon-cognito-identity.min.js"></script>
+    <script src="js/config.js"></script>
+    <script>
+        (function () {
+            const form = document.getElementById('register-form');
+            const btn = document.getElementById('submit-btn');
+            const alertBox = document.getElementById('alert');
+
+            function showAlert(message, type) {
+                alertBox.textContent = message;
+                alertBox.className = 'alert is-visible alert--' + (type || 'error');
+            }
+
+            function setLoading(loading) {
+                btn.disabled = loading;
+                btn.innerHTML = loading
+                    ? '<span class="spinner"></span> Creando cuenta...'
+                    : 'Crear cuenta';
+            }
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                const email = document.getElementById('email').value.trim();
+                const password = document.getElementById('password').value;
+                const password2 = document.getElementById('password2').value;
+
+                if (password !== password2) {
+                    showAlert('Las contraseñas no coinciden.', 'error');
+                    return;
+                }
+
+                const cfg = window._config.cognito;
+                if (!cfg.userPoolId || cfg.userPoolId.indexOf('PONER_') === 0) {
+                    showAlert('Falta configurar js/config.js con tu User Pool ID y Client ID.', 'error');
+                    return;
+                }
+
+                const poolData = {
+                    UserPoolId: cfg.userPoolId,
+                    ClientId: cfg.userPoolClientId
+                };
+                const userPool = new AmazonCognitoIdentity.CognitoUserPool(poolData);
+                const attributes = [
+                    new AmazonCognitoIdentity.CognitoUserAttribute({ Name: 'email', Value: email })
+                ];
+
+                setLoading(true);
+                userPool.signUp(email, password, attributes, null, function (err, result) {
+                    setLoading(false);
+                    if (err) {
+                        showAlert(err.message || JSON.stringify(err), 'error');
+                        return;
+                    }
+                    // Save email so verify.html can prefill it
+                    sessionStorage.setItem('pendingVerifyEmail', email);
+                    showAlert('Cuenta creada. Revisa tu correo para el código de verificación.', 'success');
+                    setTimeout(function () { window.location.href = 'verify.html'; }, 1200);
+                });
+            });
+        })();
+    </script>
+</body>
+</html>

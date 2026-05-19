@@ -1,0 +1,25 @@
+# Build output
+wildrydes-entrega.zip
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Node (por si más adelante agregas dependencias)
+node_modules/
+npm-debug.log*
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Logs
+*.log
